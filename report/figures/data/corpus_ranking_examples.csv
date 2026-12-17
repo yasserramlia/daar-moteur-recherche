@@ -1,0 +1,61 @@
+requete,tri,rang,titre,occurrences,pour_10000_mots,rang_pagerank
+whale,relevance,1,"Moby-Dick; or, The Whale",1244,71.36,1416
+whale,relevance,2,"The Cruise of the ""Cachalot"" Round the World After Sperm Whales",342,37.36,320
+whale,relevance,3,Adventure,56,9.68,840
+whale,relevance,4,Moran of the Lady Letty,22,6.04,1352
+whale,relevance,5,"Michael, Brother of Jerry",43,5.47,752
+whale,occurrences,1,"Moby-Dick; or, The Whale",1244,71.36,1416
+whale,occurrences,2,"The Cruise of the ""Cachalot"" Round the World After Sperm Whales",342,37.36,320
+whale,occurrences,3,The Gutenberg Webster's Unabridged Dictionary,174,0.39,1109
+whale,occurrences,4,Adventure,56,9.68,840
+whale,occurrences,5,"Michael, Brother of Jerry",43,5.47,752
+whale,pagerank,1,The Complete Works of William Shakespeare,9,0.12,1
+whale,pagerank,2,Martin Chuzzlewit,2,0.08,13
+whale,pagerank,3,The Old Curiosity Shop,1,0.06,14
+whale,pagerank,4,Lorna Doone: A Romance of Exmoor,3,0.14,15
+whale,pagerank,5,Bulchevy's Book of English Verse,2,0.12,19
+sherlock,relevance,1,The Adventures of Sherlock Holmes,97,12.19,37
+sherlock,relevance,2,A Study in Scarlet,52,15.35,738
+sherlock,relevance,3,The Return of Sherlock Holmes,75,8.63,114
+sherlock,relevance,4,The Memoirs of Sherlock Holmes,57,7.78,57
+sherlock,relevance,5,The Return of Sherlock Holmes,61,7.04,107
+sherlock,occurrences,1,The Adventures of Sherlock Holmes,97,12.19,37
+sherlock,occurrences,2,The Return of Sherlock Holmes,75,8.63,114
+sherlock,occurrences,3,The Return of Sherlock Holmes,61,7.04,107
+sherlock,occurrences,4,The Memoirs of Sherlock Holmes,57,7.78,57
+sherlock,occurrences,5,A Study in Scarlet,52,15.35,738
+sherlock,pagerank,1,The Adventures of Sherlock Holmes,97,12.19,37
+sherlock,pagerank,2,The Memoirs of Sherlock Holmes,57,7.78,57
+sherlock,pagerank,3,The Return of Sherlock Holmes,61,7.04,107
+sherlock,pagerank,4,The Return of Sherlock Holmes,75,8.63,114
+sherlock,pagerank,5,"The History of England, from the Accession of James II — Volume 1",1,0.05,123
+revolution,relevance,1,The Psychology of Revolution,465,72.17,750
+revolution,relevance,2,Russia in 1919,145,42.33,1164
+revolution,relevance,3,A Guide to the Best Historical Novels and Tales,48,29.31,1061
+revolution,relevance,4,The Crisis in Russia,62,21.65,1088
+revolution,relevance,5,The Eighteenth Brumaire of Louis Bonaparte,69,21.07,780
+revolution,occurrences,1,The Psychology of Revolution,465,72.17,750
+revolution,occurrences,2,The Gutenberg Webster's Unabridged Dictionary,199,0.44,1109
+revolution,occurrences,3,Les Misérables,163,3.62,148
+revolution,occurrences,4,Russia in 1919,145,42.33,1164
+revolution,occurrences,5,The French Revolution: A History,138,5.52,1473
+revolution,pagerank,1,The Complete Works of William Shakespeare,4,0.05,1
+revolution,pagerank,2,David Copperfield,1,0.04,3
+revolution,pagerank,3,The Lock and Key Library: Classic Mystery and Detective Stories: Old T,9,0.87,5
+revolution,pagerank,4,Bleak House,2,0.07,10
+revolution,pagerank,5,The Virginian: A Horseman of the Plains,2,0.19,16
+garden,relevance,1,The First Book of Adam and Eve,185,68.56,927
+garden,relevance,2,The Secret Garden,232,36.51,986
+garden,relevance,3,"The Happy Prince, and Other Tales",46,35.68,1241
+garden,relevance,4,Elizabeth and Her German Garden,109,28.86,899
+garden,relevance,5,Many Voices: Poems,26,27.05,907
+garden,occurrences,1,The Gutenberg Webster's Unabridged Dictionary,269,0.6,1109
+garden,occurrences,2,Les Misérables,238,5.28,148
+garden,occurrences,3,The Secret Garden,232,36.51,986
+garden,occurrences,4,The First Book of Adam and Eve,185,68.56,927
+garden,occurrences,5,Man and Wife,132,7.41,147
+garden,pagerank,1,The Complete Works of William Shakespeare,80,1.05,1
+garden,pagerank,2,Paul Kelver,22,2.09,2
+garden,pagerank,3,David Copperfield,93,3.5,3
+garden,pagerank,4,Barnaby Rudge: A Tale of the Riots of 'Eighty,31,1.52,4
+garden,pagerank,5,The Lock and Key Library: Classic Mystery and Detective Stories: Old T,23,2.22,5

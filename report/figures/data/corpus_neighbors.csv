@@ -1,0 +1,76 @@
+id,livre,voisin_id,voisin,auteur,distance
+11,Alice's Adventures in Wonderland,928,Alice's Adventures in Wonderland: HTML Edition,Lewis Carroll,0.0097
+11,Alice's Adventures in Wonderland,12,Through the Looking-Glass,Lewis Carroll,0.5559
+11,Alice's Adventures in Wonderland,620,Sylvie and Bruno,Lewis Carroll,0.6593
+11,Alice's Adventures in Wonderland,225,At the Back of the North Wind,George MacDonald,0.669
+11,Alice's Adventures in Wonderland,1154,The Voyages of Doctor Dolittle,Hugh Lofting,0.6806
+84,"Frankenstein; or, The modern Prometheus",601,The Monk: A Romance,M. G. (Matthew Gregory) Lewis,0.6272
+84,"Frankenstein; or, The modern Prometheus",1831,The Lock and Key Library: Classic Mystery and Detective Stories: Old T,Julian Hawthorne,0.6311
+84,"Frankenstein; or, The modern Prometheus",792,"Wieland; Or, The Transformation: An American Tale",Charles Brockden Brown,0.6411
+84,"Frankenstein; or, The modern Prometheus",134,"Maria; Or, The Wrongs of Woman",Mary Wollstonecraft,0.6467
+84,"Frankenstein; or, The modern Prometheus",468,Manon Lescaut,abbé Prévost,0.6518
+1342,Pride and Prejudice,161,Sense and Sensibility,Jane Austen,0.4657
+1342,Pride and Prejudice,141,Mansfield Park,Jane Austen,0.4808
+1342,Pride and Prejudice,158,Emma,Jane Austen,0.4929
+1342,Pride and Prejudice,121,Northanger Abbey,Jane Austen,0.5024
+1342,Pride and Prejudice,105,Persuasion,Jane Austen,0.513
+1661,The Adventures of Sherlock Holmes,834,The Memoirs of Sherlock Holmes,Arthur Conan Doyle,0.459
+1661,The Adventures of Sherlock Holmes,108,The Return of Sherlock Holmes,Arthur Conan Doyle,0.4834
+1661,The Adventures of Sherlock Holmes,221,The Return of Sherlock Holmes,Arthur Conan Doyle,0.4839
+1661,The Adventures of Sherlock Holmes,537,Tales of Terror and Mystery,Arthur Conan Doyle,0.5455
+1661,The Adventures of Sherlock Holmes,423,Round the Red Lamp: Being Facts and Fancies of Medical Life,Arthur Conan Doyle,0.549
+98,A Tale of Two Cities,917,Barnaby Rudge: A Tale of the Riots of 'Eighty,Charles Dickens,0.5101
+98,A Tale of Two Cities,963,Little Dorrit,Charles Dickens,0.5121
+98,A Tale of Two Cities,1400,Great Expectations,Charles Dickens,0.5333
+98,A Tale of Two Cities,700,The Old Curiosity Shop,Charles Dickens,0.5358
+98,A Tale of Two Cities,821,Dombey and Son,Charles Dickens,0.5398
+1260,Jane Eyre: An Autobiography,1028,The Professor,Charlotte Brontë,0.5105
+1260,Jane Eyre: An Autobiography,969,The Tenant of Wildfell Hall,Anne Brontë,0.5266
+1260,Jane Eyre: An Autobiography,768,Wuthering Heights,Emily Brontë,0.5352
+1260,Jane Eyre: An Autobiography,766,David Copperfield,Charles Dickens,0.5416
+1260,Jane Eyre: An Autobiography,821,Dombey and Son,Charles Dickens,0.5461
+345,Dracula,766,David Copperfield,Charles Dickens,0.5891
+345,Dracula,1400,Great Expectations,Charles Dickens,0.5895
+345,Dracula,1917,The Queen of Hearts,Wilkie Collins,0.5922
+345,Dracula,917,Barnaby Rudge: A Tale of the Riots of 'Eighty,Charles Dickens,0.5931
+345,Dracula,1260,Jane Eyre: An Autobiography,Charlotte Brontë,0.5948
+74,"The Adventures of Tom Sawyer, Complete",86,A Connecticut Yankee in King Arthur's Court,Mark Twain,0.621
+74,"The Adventures of Tom Sawyer, Complete",245,Life on the Mississippi,Mark Twain,0.6219
+74,"The Adventures of Tom Sawyer, Complete",1298,The Virginian: A Horseman of the Plains,Owen Wister,0.6255
+74,"The Adventures of Tom Sawyer, Complete",119,A Tramp Abroad,Mark Twain,0.6281
+74,"The Adventures of Tom Sawyer, Complete",102,The Tragedy of Pudd'nhead Wilson,Mark Twain,0.6294
+76,Adventures of Huckleberry Finn,91,Tom Sawyer Abroad,Mark Twain,0.5681
+76,Adventures of Huckleberry Finn,93,"Tom Sawyer, Detective",Mark Twain,0.5688
+76,Adventures of Huckleberry Finn,1198,Robbery under Arms: A Story of Life and Adventure in the Bush and in t,Rolf Boldrewood,0.6267
+76,Adventures of Huckleberry Finn,587,Danny's Own Story,Don Marquis,0.6272
+76,Adventures of Huckleberry Finn,74,"The Adventures of Tom Sawyer, Complete",Mark Twain,0.6387
+120,Treasure Island,421,Kidnapped,Robert Louis Stevenson,0.5831
+120,Treasure Island,1024,The Wrecker,Robert Louis Stevenson,0.6183
+120,Treasure Island,1274,"Martin Hyde, the Duke's Messenger",John Masefield,0.6207
+120,Treasure Island,1604,The Ebb-Tide: A Trio And Quartette,Robert Louis Stevenson,0.6231
+120,Treasure Island,973,"Howard Pyle's Book of Pirates: Fiction, Fact & Fancy Concerning the Bu",Howard Pyle,0.6271
+1184,The Count of Monte Cristo,1258,Ten Years Later,Alexandre Dumas,0.5188
+1184,The Count of Monte Cristo,1259,Twenty years after,Alexandre Dumas,0.5243
+1184,The Count of Monte Cristo,1257,The three musketeers,Alexandre Dumas,0.5287
+1184,The Count of Monte Cristo,305,The Count's Millions,Emile Gaboriau,0.5527
+1184,The Count of Monte Cristo,1552,The Lock and Key Library: The Most Interesting Stories of All Nations:,Julian Hawthorne,0.5553
+1400,Great Expectations,766,David Copperfield,Charles Dickens,0.4656
+1400,Great Expectations,963,Little Dorrit,Charles Dickens,0.4851
+1400,Great Expectations,883,Our Mutual Friend,Charles Dickens,0.4881
+1400,Great Expectations,1023,Bleak House,Charles Dickens,0.4965
+1400,Great Expectations,968,Martin Chuzzlewit,Charles Dickens,0.5047
+768,Wuthering Heights,1260,Jane Eyre: An Autobiography,Charlotte Brontë,0.5352
+768,Wuthering Heights,969,The Tenant of Wildfell Hall,Anne Brontë,0.5434
+768,Wuthering Heights,700,The Old Curiosity Shop,Charles Dickens,0.5709
+768,Wuthering Heights,917,Barnaby Rudge: A Tale of the Riots of 'Eighty,Charles Dickens,0.5725
+768,Wuthering Heights,766,David Copperfield,Charles Dickens,0.5771
+158,Emma,141,Mansfield Park,Jane Austen,0.4582
+158,Emma,105,Persuasion,Jane Austen,0.4927
+158,Emma,1342,Pride and Prejudice,Jane Austen,0.4929
+158,Emma,161,Sense and Sensibility,Jane Austen,0.4979
+158,Emma,121,Northanger Abbey,Jane Austen,0.5145
+174,The Picture of Dorian Gray,773,"Lord Arthur Savile's Crime; The Portrait of Mr. W.H., and Other Storie",Oscar Wilde,0.6001
+174,The Picture of Dorian Gray,1334,Paul Kelver,Jerome K. (Jerome Klapka) Jerome,0.6215
+174,The Picture of Dorian Gray,351,Of Human Bondage,W. Somerset (William Somerset) Maugham,0.6221
+174,The Picture of Dorian Gray,450,Susan Lenox: Her Fall and Rise,David Graham Phillips,0.6268
+174,The Picture of Dorian Gray,144,The Voyage Out,Virginia Woolf,0.6278

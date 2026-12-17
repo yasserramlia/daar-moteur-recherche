@@ -1,0 +1,61 @@
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usetikzlibrary{positioning,fit,backgrounds,arrows.meta,calc}
+\tikzset{
+  box/.style={draw=black, line width=0.6pt, fill=white, align=center,
+              text width=3.1cm, minimum height=1.35cm, inner sep=5pt, font=\small\bfseries},
+  hot/.style={box, fill=black!8},
+  arr/.style={-{Latex[length=6pt]}, line width=0.6pt},
+  both/.style={{Latex[length=6pt]}-{Latex[length=6pt]}, line width=0.6pt},
+  redep/.style={-{Latex[length=6pt]}, line width=0.6pt, dashed},
+  lab/.style={font=\scriptsize\itshape, fill=white, inner sep=2pt},
+  title/.style={font=\small\itshape, anchor=north west},
+}
+\newcommand{\bx}[2]{#1\par\vspace{1pt}{\scriptsize\mdseries\color{black!70}\baselineskip=9pt #2\par}}
+\begin{document}
+\begin{tikzpicture}[node distance=7mm and 9mm]
+
+\node[box] (gut) {\bx{Project Gutenberg}{miroir officiel\\catalogue pg\_catalog.csv}};
+\node[box, right=of gut] (dl) {\bx{download}{1 704 livres anglais\\$\geq$ 10 000 mots}};
+\node[box, right=of dl] (idx) {\bx{build\_index}{tables (mot, occurrences)\\index inversé CSR}};
+\node[box, right=of idx] (gr) {\bx{build\_graph}{distances de Jaccard\\PageRank, Brandes}};
+\node[hot, right=of gr] (art) {\bx{Artefacts .npy}{index, graphe, centralités\\/srv/daar/data}};
+\draw[arr] (gut) -- (dl);
+\draw[arr] (dl) -- (idx);
+\draw[arr] (idx) -- (gr);
+\draw[arr] (gr) -- (art);
+
+\node[box, below=24mm of gut] (cli) {\bx{Navigateurs}{ordinateurs\\et téléphones}};
+\node[box, right=of cli] (caddy) {\bx{Caddy}{HTTP(S), pages React\\proxy vers /api}};
+\node[hot, right=of caddy] (api) {\bx{API FastAPI}{12 routes REST\\2 processus uvicorn}};
+\node[box, right=of api] (eng) {\bx{Moteur de recherche}{index en mémoire (mmap)\\AFD $\times$ trie, préfiltre}};
+\node[box, below=7mm of api] (db) {\bx{SQLite}{clics des lecteurs\\journal des recherches}};
+\coordinate (col5) at (art.east |- eng);
+\draw[both] (cli) -- node[lab, above=3pt] {HTTP} (caddy);
+\draw[both] (caddy) -- node[lab, above=3pt] {/api/*} (api);
+\draw[both] (api) -- (eng);
+\draw[both] (api) -- (db);
+\draw[arr] (art.south) -- ++(0,-8mm) -| node[lab, pos=0.25, above=1pt] {lecture en mmap} (eng.north);
+
+\node[box, below=40mm of cli] (dev) {\bx{git push}{branche main}};
+\node[box, right=of dev] (gl) {\bx{GitLab.com}{dépôt et pipelines}};
+\node[box, right=of gl] (run) {\bx{Runner GitLab}{exécuteur shell\\sur la VM}};
+\node[box, right=of run, text width=7.1cm] (jobs)
+  {\bx{test $\rightarrow$ build $\rightarrow$ deploy}{pytest et TypeScript, images Docker,\\docker compose up et contrôle de /api/health}};
+\draw[arr] (dev) -- (gl);
+\draw[arr] (gl) -- (run);
+\draw[arr] (run) -- (jobs);
+
+\begin{scope}[on background layer]
+  \node[draw=black!45, fill=black!3, inner xsep=10pt, inner ysep=12pt, fit=(gut)(art), yshift=4pt] (z1) {};
+  \node[title] at ($(z1.north west)+(6pt,-4pt)$) {Hors ligne, sur la VM AWS EC2 (Paris) : construit une seule fois, en une heure environ};
+  \node[draw=black!45, fill=black!3, inner xsep=10pt, inner ysep=12pt, fit=(cli)(db)(eng)(col5), yshift=4pt] (z2) {};
+  \node[title] at ($(z2.north west)+(6pt,-4pt)$) {En ligne, conteneurs Docker sur la VM : chaque requête en quelques millisecondes};
+  \node[draw=black!45, dashed, fill=white, inner xsep=10pt, inner ysep=12pt, fit=(dev)(jobs)(art.east |- jobs), yshift=4pt] (z3) {};
+  \node[title] at ($(z3.north west)+(6pt,-4pt)$) {CI/CD GitLab : à chaque push sur main, exécutée par un runner installé sur la VM};
+\end{scope}
+\draw[redep] (jobs.north) -- node[lab, right=2pt] {redéploie les conteneurs} ($(jobs.north |- z2.south)+(0,1pt)$);
+\end{tikzpicture}
+\end{document}

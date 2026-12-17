@@ -1,0 +1,71 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\frenchsetup{StandardLists=true,SmallCapsFigTabCaptions=false}
+\usepackage{mathptmx}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{textcomp}
+\usepackage[a4paper,margin=2.3cm,top=2.2cm,bottom=2.3cm,headsep=0.45cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow}
+\usepackage[table]{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,},group-separator={\,},detect-all}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{tt}
+\setlength{\emergencystretch}{1em}
+
+\definecolor{muted}{gray}{0.38}
+\definecolor{rule}{gray}{0.6}
+
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titleformat{\paragraph}[runin]{\normalfont\normalsize\bfseries}{}{}{}[.]
+\titlespacing*{\section}{0pt}{2.2ex plus .6ex minus .2ex}{1ex}
+\titlespacing*{\subsection}{0pt}{1.6ex plus .4ex}{0.6ex}
+\titlespacing*{\paragraph}{0pt}{1ex plus .3ex}{0.5em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small UE DAAR 2026-2027}
+\fancyhead[R]{\small Projet 2 : moteur de recherche d'une bibliothèque}
+\fancyfoot[C]{\small \thepage/\pageref{LastPage}}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small \thepage/\pageref{LastPage}}}
+
+\setlist{itemsep=1pt,topsep=3pt,leftmargin=1.4em}
+\lstset{basicstyle=\ttfamily\small,frame=lines,framerule=0.4pt,rulecolor=\color{rule},
+  columns=fullflexible,keepspaces=true,xleftmargin=2pt,framesep=3pt,aboveskip=4pt,belowskip=4pt,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1 {ê}{{\^e}}1}
+\renewcommand{\lstlistingname}{Extrait}
+\newcommand{\re}[1]{\texttt{#1}}
+\newcommand{\fic}[1]{\texttt{#1}}
+\newcommand{\eps}{\varepsilon}
+
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
+
+\newcommand{\partie}[2]{\needspace{10\baselineskip}\vspace{3ex}
+  \begin{center}\normalfont{\scshape #1}\\[3pt]{\Large\bfseries #2}\end{center}
+  \addcontentsline{toc}{part}{#1 : #2}\vspace{0.5ex}}
+\newcommand{\shot}[2]{{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fcolorbox{rule}{white}{\includegraphics[width=#1]{figures/captures/#2}}}}
+
+\makeatletter
+\renewcommand*\l@section{\@dottedtocline{1}{0em}{1.6em}}
+\renewcommand*\l@part[2]{\addvspace{0.6em}{\noindent\bfseries #1\hfill #2\par}\nobreak\vspace{0.15em}}
+\makeatother

@@ -1,0 +1,715 @@
+\input{preamble}
+\input{tables/numbers}
+\input{tables/ranking_query}
+
+\begin{document}
+
+\thispagestyle{plain}
+\noindent{\small Sorbonne Université, Master Informatique \hfill UE DAAR, année 2026-2027}
+
+\vspace{7mm}
+\noindent\rule{\linewidth}{0.8pt}
+\begin{center}
+{\LARGE\bfseries Projet 2 : moteur de recherche d'une bibliothèque}\\[5pt]
+{\large Application web et mobile sur 1\,704 livres de Project Gutenberg}
+\end{center}
+\vspace{-2mm}
+\noindent\rule{\linewidth}{0.8pt}
+
+\vspace{3mm}
+\begin{center}
+Abdelwaheb \textsc{Seba} \qquad Yasser \textsc{Ramlia}\\[3pt]
+{\small Enseignant : B.-M. Bui-Xuan \qquad Rendu le 22 novembre 2026}
+\end{center}
+
+\vspace{1mm}
+\begin{abstract}
+\noindent
+Notre application cherche dans 1\,704 livres anglais de Project Gutenberg (108 millions de
+mots). Elle tourne en ligne à l'adresse \url{http://13.39.166.219}, sur une machine virtuelle AWS
+que GitLab redéploie à chaque push ; le code est sur
+\url{https://gitlab.com/abdelwahebseba-groupe/daar-projet2}. La première partie du rapport décrit
+l'application : ce qu'elle doit faire, nos choix de technologies, l'architecture, les couches
+données, serveur et client, le déploiement et l'intégration continue, avec des captures prises
+sur le site, sur GitLab et sur la console AWS. La seconde décrit le moteur : index inversé,
+automates du projet~1 parcourus sur un trie, préfiltre littéral, graphe de Jaccard, closeness,
+betweenness et PageRank, classement et suggestion. Nous y mesurons deux défauts du graphe tel que
+le cours le définit (la distance suit la longueur des livres, et le seuil isole 30\,\% d'entre
+eux) et la façon dont nous les corrigeons, puis nous évaluons la pertinence du classement sur
+19 requêtes.
+\end{abstract}
+
+{\setcounter{tocdepth}{1}\small\tableofcontents}
+
+\section{Introduction}
+
+Le sujet demande une bibliothèque d'au moins 1\,664 livres de 10\,000 mots ou plus, et une
+application web ou mobile qui la fouille. Elle doit offrir deux fonctionnalités explicites, la
+recherche par mot-clef et la recherche par expression régulière, et deux implicites, le
+classement des réponses (avec au moins un des trois indices de centralité du cours) et la
+suggestion de livres proches. Elle doit enfin servir plusieurs appareils à la fois.
+
+Nous avons traité le projet comme deux chantiers de même poids, et le rapport les présente dans
+cet ordre. La première partie explique comment l'application est construite, hébergée et testée, et
+pourquoi nous l'avons faite ainsi. La seconde détaille les algorithmes du moteur, leur analyse
+et nos mesures. Les mesures de performance ont été faites sur la VM du projet quand elle était en
+\fic{t3.large}, avec le script \fic{backend/bench/benchmark.py} ; les données brutes sont dans
+\fic{report/figures/data/} du dépôt.
+
+\partie{Première partie}{L'application web : architecture, réalisation, déploiement}
+
+\section{Ce que l'application doit faire}
+
+Nous avons écrit les parcours utilisateurs avant le code (tableau~\ref{tab:stories}). Chacun
+correspond à une route de l'API et à un écran du client, ce qui nous a servi de liste de
+contrôle pendant le développement.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule
+\textbf{En tant que lecteur, je veux\dots} & \textbf{Ce que fait l'application} & \textbf{Route}\\\midrule
+trouver les livres qui contiennent un mot & liste triée par pertinence, avec occurrences et fréquence & \fic{GET /api/search}\\
+décrire une famille de mots (\re{colou?r}) ou une expression (\re{white whale}) & RegEx sur les mots de l'index ou sur le texte intégral & \fic{GET /api/regex}\\
+changer l'ordre des résultats & cinq tris : pertinence, occurrences, PageRank, closeness, betweenness & paramètre \fic{sort}\\
+savoir si un livre me convient & fiche avec centralités, mots caractéristiques, passages trouvés, lecteur & \fic{GET /api/books/\{id\}}\\
+découvrir des livres proches & voisins de Jaccard des trois premiers résultats, les plus ouverts d'abord & \fic{suggestions}, \fic{POST click}\\
+utiliser le site depuis mon téléphone & interface responsive, installable comme une application & manifeste web\\
+\bottomrule
+\end{tabularx}
+\caption{Parcours utilisateurs et leur traduction dans l'application.}
+\label{tab:stories}
+\end{table}
+
+\section{Choix techniques}
+
+Le tableau~\ref{tab:techno} résume nos choix et les solutions que nous avons écartées. Deux
+critères ont pesé plus que les autres. Le premier : le sujet évalue nos algorithmes, donc nous
+ne voulions pas qu'un moteur prêt à l'emploi (Elasticsearch, PostgreSQL et son index plein
+texte) fasse le travail à notre place. Le second : le moteur RegEx du projet~1 était en Python
+et validé par 60\,000 tests aléatoires, et nous voulions le réutiliser sans le réécrire.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Rôle} & \textbf{Retenu} & \textbf{Écarté} & \textbf{Pourquoi}\\\midrule
+API & FastAPI, uvicorn & Django REST, Spring Boot, Express & même langage que le projet~1 ; validation des paramètres par les types ; documentation OpenAPI générée. L'ORM de Django ne sert à rien sur des données en lecture seule.\\
+Calcul & numpy, scipy & Python pur & les 1,45 million de distances prennent 140\,s vectorisées, des heures sinon.\\
+Index & fichiers \fic{.npy} en mmap & PostgreSQL, Elasticsearch & index en lecture seule, partagé par les processus sans copie ; aucun service de plus à faire tourner.\\
+Clics & SQLite & Redis, PostgreSQL & quelques écritures par minute ; un fichier suffit.\\
+Client & React 19, TypeScript, Vite & Vue, pages rendues par le serveur & application monopage fluide sur téléphone ; trois dépendances seulement.\\
+Web & Caddy & nginx & HTTPS automatique dès qu'on a un nom de domaine ; configuration de 15 lignes.\\
+Hébergement & AWS EC2 & Oracle Always Free, PaaS & Oracle n'avait plus de capacité ARM à Paris (section~\ref{sec:deploy}) ; un PaaS gratuit s'endort et n'a pas la mémoire pour l'index.\\
+CI/CD & GitLab, runner sur la VM & GitHub Actions & demandé pour le bonus ; le runner construit les images là où elles tournent.\\
+\bottomrule
+\end{tabularx}
+\caption{Technologies retenues et alternatives envisagées.}
+\label{tab:techno}
+\end{table}
+
+\paragraph{Un monolithe modulaire}
+Le cours (séance~3) oppose monolithe et microservices. Nous avons choisi un seul service serveur,
+découpé en modules (\fic{engine}, \fic{regex\_search}, \fic{store}, \fic{main}). L'index fait
+environ 100\,Mo et doit être en mémoire dans le processus qui répond : le répartir entre
+plusieurs services obligerait à le copier, ou à ajouter un appel réseau à chaque requête. Avec une
+seule équipe et un seul type de données, les microservices n'apporteraient que de la complexité.
+Seul le pipeline de construction est à part, parce que c'est un travail hors ligne qui produit
+des fichiers et qui n'a pas à tourner pendant que le site répond.
+
+\section{Architecture}\label{sec:archi}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../docs/architecture.pdf}
+\caption{Architecture de l'application : une construction hors ligne, un service en ligne qui ne
+fait que lire, et une chaîne CI/CD qui redéploie à chaque push.}
+\label{fig:archi}
+\end{figure}
+
+La figure~\ref{fig:archi} montre les trois circuits. Hors ligne, le pipeline télécharge les livres,
+construit l'index et le graphe, puis écrit des tableaux numpy dans \fic{/srv/daar/data}. En ligne,
+le navigateur parle à Caddy, qui sert l'application React et transmet \fic{/api/*} à FastAPI.
+Côté CI/CD, chaque push sur \fic{main} déclenche un pipeline exécuté sur la VM elle-même.
+
+Prenons la requête \re{whale}. Caddy la passe à l'un des deux processus uvicorn. Le moteur trouve
+le mot par dichotomie dans le vocabulaire trié, lit sa liste de 270 livres dans l'index CSR,
+calcule le score de chacun, prend les voisins de Jaccard des trois premiers pour les suggestions
+et note la recherche dans SQLite. Le serveur mesure 0,8\,ms pour tout cela ; le
+listing~\ref{lst:json} montre une partie de la réponse.
+
+\begin{figure}[h]
+\begin{minipage}[t]{0.56\linewidth}\vspace{0pt}
+\begin{lstlisting}[language={},basicstyle=\ttfamily\scriptsize,caption={Extrait de la réponse de \fic{/api/search?q=whale}.},label={lst:json},captionpos=b]
+{"query": "whale", "sort": "relevance",
+ "total": 270,
+ "results": [{"id": 15,
+   "title": "Moby-Dick; or, The Whale",
+   "authors": "Herman Melville",
+   "occurrences": 1244, "freq": 71.364,
+   "score": 73.75, "pagerank_rank": 1416}, ...],
+ "suggestions": [{"id": 1194, "distance": 0.6075,
+   "title": "The Adventures of Louis de Rougemont",
+   "clicks": 0, "because_of": {"id": 1356}}, ...],
+ "info": {"words": [{"word": "whale", "df": 270}]},
+ "took_ms": 0.82}
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.41\linewidth}\vspace{0pt}
+\centering\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Partie du code} & \textbf{Lignes}\\\midrule
+API et moteur (\fic{app/}) & 1\,059\\
+Pipeline de données & 732\\
+Tests & 310\\
+Benchmarks & 377\\
+Client React & 1\,115\\
+Scripts de déploiement & 367\\
+\bottomrule
+\end{tabular}
+\captionof{table}{Taille du code (lignes non vides, sans les commentaires).}\label{tab:loc}
+\end{minipage}
+\end{figure}
+
+\section{Couche données}
+
+Les textes des livres restent des fichiers (\fic{books/<id>.txt}, environ 600\,Mo), sans l'en-tête
+ni la licence de Gutenberg. Tout le reste est précalculé et rangé dans des tableaux numpy
+(tableau~\ref{tab:data}). Nous n'avons pas mis de base de données entre le moteur et ces
+tableaux : l'index ne change jamais une fois construit, et \fic{np.load(mmap\_mode="r")} le
+projette en mémoire sans le copier. Le noyau partage alors les mêmes pages entre les deux
+processus du serveur, qui démarre en 0,2\,s.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X r@{}}
+\toprule
+\textbf{Fichier} & \textbf{Contenu} & \textbf{Taille}\\\midrule
+\fic{vocab.txt}, \fic{vocab\_lcp.npy} & 492\,998 mots triés, et le préfixe commun de chacun avec le précédent (pour le trie) & 1\,Mo + texte\\
+\fic{post\_indptr.npy} & début de la liste de chaque mot (int64) & 3,9\,Mo\\
+\fic{post\_books.npy}, \fic{post\_counts.npy} & 11\,457\,030 couples (livre, occurrences), int32 & 91,7\,Mo\\
+\fic{distances\_freq.npy}, \fic{distances\_raw.npy} & matrice $1\,704\times1\,704$ des distances de Jaccard (float32), pour les deux pondérations & 2 $\times$ 11,6\,Mo\\
+\fic{graph\_indptr.npy}, \fic{graph\_indices.npy} & graphe en CSR : 20\,755 arêtes & 0,2\,Mo\\
+\fic{centrality.npz}, \fic{keywords.json} & PageRank, closeness, betweenness, degré ; mots caractéristiques (tf-idf) & < 1\,Mo\\
+\fic{app.db} (SQLite) & clics des lecteurs, journal des recherches & quelques ko\\
+\bottomrule
+\end{tabularx}
+\caption{Ce que le pipeline écrit dans \fic{/srv/daar/data}.}
+\label{tab:data}
+\end{table}
+
+La seule donnée qui change en ligne est le journal des clics et des recherches. SQLite suffit,
+mais il nous a joué un tour : en mode par défaut, chaque recherche enregistrée attendait un
+\emph{fsync} du disque, et le test de charge le montrait aussitôt. Nous l'avons passé en mode
+WAL avec \fic{synchronous=NORMAL}, qui ne synchronise plus qu'aux points de contrôle.
+
+\section{Couche serveur : l'API REST}
+
+L'API compte 12 routes. FastAPI génère leur documentation à partir du code
+(figure~\ref{fig:api}) : les types Python des paramètres deviennent le schéma OpenAPI, et un
+paramètre invalide (\fic{sort=foo}) est refusé avec une erreur 422 avant d'atteindre le moteur.
+
+\begin{figure}[h]
+\centering
+\shot{0.82\linewidth}{api_docs.jpg}
+\caption{Documentation interactive de l'API, générée par FastAPI (\fic{/api/docs}).}
+\label{fig:api}
+\end{figure}
+
+Quelques décisions viennent des tests plutôt que de la conception initiale :
+\begin{itemize}
+\item Une RegEx est limitée à 200 caractères, et la recherche plein texte s'arrête au bout de
+  20\,s (paramètre \fic{budget}). La réponse dit alors qu'elle est partielle et combien de livres
+  ont été lus. Sans ces limites, un seul motif pathologique pourrait occuper un processus.
+\item Pendant le chargement de l'index, ou s'il n'est pas encore construit, les routes renvoient
+  503 et \fic{/api/health} l'explique. Docker interroge cette route toutes les 30\,s.
+\item Le test de charge a révélé un écart de 40\,ms par requête sur une connexion persistante
+  avec le serveur HTTP de base d'uvicorn. La variante \fic{uvicorn[standard]}, qui utilise
+  \fic{uvloop} et \fic{httptools}, l'a fait disparaître. Deux processus (\fic{WEB\_CONCURRENCY=2})
+  occupent les deux cœurs de la VM.
+\end{itemize}
+
+\section{Couche client}
+
+Le client est une application monopage React avec quatre vues : l'accueil, les résultats, la
+fiche d'un livre et la page « Comment ça marche », qui affiche les statistiques de l'index et du
+graphe. Il n'a que trois dépendances (React, React DOM, React Router) ; le graphe des voisins est
+dessiné en SVG à la main, sans bibliothèque. Une fois construit, il pèse 282\,ko de JavaScript et
+12\,ko de CSS, que Caddy compresse et met en cache.
+
+\begin{figure}[h]
+\centering
+\shot{0.495\linewidth}{site_results.jpg}\hfill
+\shot{0.495\linewidth}{site_regex_index.jpg}
+\caption{Résultats pour \re{whale} (à gauche) : rang, occurrences, fréquence et rang PageRank, et
+à droite les suggestions « Dans le même rayon », avec le résultat dont chacune est voisine. Pour
+la RegEx \re{wom(a|e)n} (à droite), le site affiche aussi les mots de l'index reconnus, la taille
+de l'automate minimal et le temps de parcours du vocabulaire.}
+\label{fig:client1}
+\end{figure}
+
+Les captures des figures~\ref{fig:client1} et~\ref{fig:client2} viennent du site en production.
+Nous avons voulu que l'interface montre ce que fait le moteur, parce que c'est aussi un outil
+pour le présenter : chaque recherche affiche son temps de calcul, et pour une RegEx le nombre
+d'états de l'automate et les mots reconnus. La fiche d'un livre place côte à côte ses quatre rangs
+de centralité, ses mots caractéristiques, les passages qui contiennent la requête et ses voisins
+dans le graphe. Les dernières recherches sont gardées dans le navigateur (\fic{localStorage}) ; les
+clics, eux, partent au serveur, car ils servent aux suggestions des autres lecteurs.
+
+\begin{figure}[h]
+\centering
+\shot{0.375\linewidth}{site_book.jpg}\hfill
+\shot{0.375\linewidth}{site_book_graph.jpg}\hfill
+\shot{0.2\linewidth}{site_mobile.jpg}
+\caption{Fiche de \emph{Moby-Dick} : centralités et passages (à gauche), voisins dans le graphe de
+Jaccard (au centre). À droite, les résultats sur un écran de téléphone.}
+\label{fig:client2}
+\end{figure}
+
+\section{Déploiement sur AWS}\label{sec:deploy}
+
+Nous voulions d'abord une VM Oracle Cloud Always Free (processeurs ARM, jusqu'à 4 cœurs et 24\,Go,
+gratuite sans limite de temps). Pendant plusieurs heures, la région de Paris a répondu « Out of capacity », y compris
+avec un script qui relançait la création chaque minute. Nous sommes passés sur AWS, où le compte
+disposait de 197\,\$ de crédits. Le site devant rester en ligne après le rendu, la contrainte
+était de ne jamais payer.
+
+Tout passe par un script, \fic{deploy/aws\_daar.sh}, lancé dans AWS CloudShell. La commande par
+défaut crée la clé SSH, le groupe de sécurité (ports 22, 80 et 443), la VM Ubuntu 24.04 et une
+adresse IP fixe, puis installe Docker, le runner GitLab et 4\,Go de swap. Elle lance enfin la
+construction de la bibliothèque en arrière-plan. D'autres commandes suivent l'avancement
+(\fic{status}), lancent les benchmarks sur la VM et en rapatrient les résultats (\fic{bench}),
+branchent GitLab (\fic{gitlab}) ou suppriment tout (\fic{destroy}). Le script peut être relancé sans
+risque : il retrouve les ressources existantes au lieu de les recréer.
+
+\begin{figure}[h]
+\centering
+\shot{0.495\linewidth}{aws_ec2.jpg}\hfill
+\shot{0.495\linewidth}{aws_sg.jpg}
+\caption{La VM dans la console EC2 (\fic{t3.small}, Paris, IP fixe 13.39.166.219) et les règles
+entrantes de son groupe de sécurité.}
+\label{fig:aws}
+\end{figure}
+
+La VM a d'abord tourné en \fic{t3.large} (2 vCPU, 8\,Go), le temps de construire la bibliothèque
+et de faire les mesures. Nous l'avons ensuite réduite en \fic{t3.small} (2 vCPU, 2\,Go, mode CPU
+standard), qui coûte environ quatre fois moins. Les crédits devraient ainsi couvrir le site jusqu'à leur
+expiration en mai 2027. Une alerte budgétaire « zéro dépense » prévient au premier centime réel ;
+la facture estimée de novembre est de 0\,\$, les 5,26\,\$ consommés à Paris étant pris sur les crédits
+(figure~\ref{fig:cost}).
+
+\begin{figure}[h]
+\centering
+\shot{0.495\linewidth}{aws_budget.jpg}\hfill
+\shot{0.495\linewidth}{aws_bill.jpg}
+\caption{Garde-fous financiers : budget « zéro dépense » (à gauche) et facture estimée de
+novembre (à droite).}
+\label{fig:cost}
+\end{figure}
+
+\paragraph{Limites}
+La \fic{t3.small} est plus lente quand on lui demande beaucoup de calcul : la recherche de
+\re{white whale} dans le texte intégral prend 6,5\,s en production (figure~\ref{fig:prefcap}),
+contre environ 2\,s sur la \fic{t3.large}. Le site n'a pas de nom de domaine, donc pas de HTTPS ;
+Caddy l'activerait seul avec la variable \fic{SITE\_ADDRESS}. Le port SSH est ouvert à tout
+Internet, alors qu'on pourrait le restreindre ou passer par AWS Systems Manager. Enfin, une seule
+VM reste un point de défaillance unique ; pour un projet de cours c'est acceptable, mais un vrai
+service aurait besoin d'une seconde machine derrière un répartiteur de charge.
+
+\section{Intégration et déploiement continus}
+
+Le fichier \fic{.gitlab-ci.yml} définit quatre étapes (figure~\ref{fig:pipeline}) :
+\begin{itemize}
+\item \fic{test} lance pytest dans un conteneur Python et compile le client TypeScript dans un
+  conteneur Node ;
+\item \fic{build} construit les deux images Docker ;
+\item \fic{deploy} relance les conteneurs avec \fic{docker compose up -d}, puis attend que
+  \fic{/api/health} réponde ;
+\item \fic{data}, à lancer à la main, reconstruit toute la bibliothèque.
+\end{itemize}
+
+\begin{figure}[h]
+\centering
+\shot{0.495\linewidth}{gitlab_pipeline.jpg}\hfill
+\shot{0.495\linewidth}{gitlab_tests.jpg}\\[4pt]
+\shot{0.6\linewidth}{gitlab_runner.jpg}
+\caption{Pipeline réussi en 1\,min\,01\,s (en haut à gauche), rapport des 127 tests publié par la
+CI (en haut à droite), et runner installé sur la VM, en ligne avec le tag \fic{daar-vps} (en bas).}
+\label{fig:pipeline}
+\end{figure}
+
+Les jobs ne tournent pas sur les runners partagés de GitLab, mais sur un runner de type
+\emph{shell} installé sur la VM. Nous y gagnons trois choses : aucune minute de calcul GitLab
+consommée, des images construites directement sur la machine qui les exécute (donc pas de
+registre d'images à gérer), et des données qui restent sur la VM. Le job \fic{data} est manuel
+parce qu'il retélécharge 1\,700 livres en une heure ; un simple changement de code n'a pas à le
+déclencher.
+
+\begin{figure}[h]
+\centering
+\shot{0.82\linewidth}{gitlab_deploy.jpg}
+\caption{Journal du job \fic{deploy} : exécution sur le runner \fic{daar-aws-paris}, recréation des
+deux conteneurs, puis attente de \fic{/api/health}.}
+\label{fig:deploy}
+\end{figure}
+
+Le journal du déploiement (figure~\ref{fig:deploy}) montre une faiblesse : pendant les quatre
+secondes où le serveur redémarre, \fic{curl} reçoit une connexion coupée puis une erreur 502 avant
+le premier \fic{\{"status":"ok"\}}. Un visiteur peut donc voir une erreur pendant un déploiement.
+Pour l'éviter, il faudrait démarrer le nouveau conteneur à côté de l'ancien et ne basculer Caddy
+qu'une fois le nouveau prêt.
+
+\section{Tests et performances de l'application}
+
+\paragraph{Tests de correction}
+Les 127 tests automatisés (\fic{backend/tests}) passent à chaque pipeline, et GitLab les publie
+(figure~\ref{fig:pipeline}). Ils comparent nos RegEx au module \fic{re} de Python pour les trois
+stratégies de parcours, vérifient que le préfiltre ne perd aucun résultat, que le calcul matriciel
+de Jaccard redonne la formule directe et que nos centralités coïncident avec celles de networkx.
+Ils testent aussi l'API de bout en bout sur un corpus synthétique, et le téléchargement contre un
+faux serveur Gutenberg qui renvoie des pages \emph{harvest}, des archives et des erreurs 503.
+
+\paragraph{Tests de performance}
+Les mesures de la figure~\ref{fig:perf} ont été faites sur la VM en \fic{t3.large}, en moyenne sur
+20~répétitions. Une recherche par mot-clef prend de 0,04 à 0,25\,ms dans le moteur, une RegEx sur
+l'index 11\,ms en moyenne pour un préfixe suivi de \re{.*}, et une RegEx sur le texte 1,9\,s pour un
+mot rare. Sous charge, le serveur plafonne à environ 308 requêtes par seconde, ce qui correspond à
+nos deux processus sur deux cœurs. Au-delà, la latence croît proportionnellement au nombre de
+clients, comme le prévoit la loi de Little (latence = clients / débit). Une démonstration sur
+plusieurs ordinateurs et téléphones reste très loin de cette limite.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.495\linewidth]{figures/fig_queries.pdf}\hfill
+\includegraphics[width=0.495\linewidth]{figures/fig_load.pdf}
+\caption{Temps de réponse du moteur par type de requête (à gauche, moyenne et écart-type) et
+montée en charge de \fic{/api/search} à travers Caddy (à droite).}
+\label{fig:perf}
+\end{figure}
+
+\partie{Seconde partie}{Le moteur de recherche : algorithmes et mesures}
+
+\section{Données de test}
+
+Les livres viennent de Project Gutenberg. Sa politique d'accès réserve le site web aux humains
+et demande aux programmes de passer par l'interface \fic{/robot/harvest} ou par un miroir. Le site
+principal était en maintenance pendant notre construction (erreurs HTTP 503) ; le pipeline est
+passé automatiquement sur le miroir officiel \fic{gutenberg.pglaf.org}, qui fournit aussi le
+catalogue \fic{pg\_catalog.csv}. Nous ne gardons que les textes en anglais, puisque l'alphabet de
+l'index est \texttt{[A-Za-z]}, parcourus par numéro croissant avec 2\,s entre deux requêtes. Nous
+retirons l'en-tête et la licence, et ne gardons que les livres d'au moins 10\,000 mots.
+
+Le résultat compte 1\,704 livres, de \nbmotsmin{} à \nbmotsmax{} mots (médiane \nbmotsmed), soit un
+peu plus d'une heure de téléchargement. Les plus longs ne sont pas des romans : le dictionnaire
+Webster (7,8~millions de mots), une encyclopédie et une Bible ; nous les avons gardés parce qu'ils
+poussent les algorithmes à leurs limites. Les titres et auteurs viennent du catalogue : les textes
+anciens de Gutenberg n'ont souvent pas de ligne \texttt{Title:}, et notre première version
+affichait « Book 766 » à la place de \emph{David Copperfield}.
+
+\section{Index et recherche par mot-clef}
+
+Un document $D$ est la suite des mots séparés par \texttt{[\^{}A-Za-z]}, mis en minuscules, sans
+les mots d'une ou deux lettres (définition du cours). Sa \emph{table d'indexage pondérée} est
+l'ensemble des couples $(w,k)$ où le mot $w$ apparaît $k$ fois dans $D$. Le corpus compte
+108~millions de mots indexés, 493\,000 mots distincts et 11,5~millions de couples ; le découpage,
+réparti sur les cœurs, prend 67\,s et la construction complète de l'index 88\,s.
+
+Le vocabulaire est un tableau trié de $V$ mots, et l'index inversé est stocké au format CSR, une
+ligne par mot : les livres qui contiennent le mot $t$ sont \fic{books[ptr[t]:ptr[t+1]]}. Une
+recherche coûte $O(\log V)$ pour trouver le mot par dichotomie, plus $O(\mathit{df})$ pour lire sa
+liste, où $\mathit{df}$ est le nombre de livres qui le contiennent. Une requête de plusieurs mots
+intersecte des listes triées en $O(\mathit{df}_1+\mathit{df}_2)$. Une table de hachage aurait aussi
+donné un accès direct au mot, mais le tableau trié nous sert deux fois : il se charge en mmap
+sans reconstruction, et il forme le trie de la section suivante.
+
+\section{Recherche avancée par expression régulière}\label{sec:regex}
+
+La RegEx (lettres, \re{.}, \re{|}, \re{*}, \re{+}, \re{?}, parenthèses) passe par la chaîne du
+projet~1 : arbre syntaxique, AFN avec $\eps$-transitions (Aho-Ullman), AFD par la construction
+des sous-ensembles, puis AFD minimal (Moore). Le résultat est mis en cache. Le sujet propose deux
+sémantiques, et nous avons implémenté les deux.
+
+\subsection{Sur la table d'indexage : un AFD parcouru sur un trie}
+Un livre est retenu si sa table d'indexage contient un mot $S$ reconnu par la RegEx. Nous avons
+ajouté au projet~1 un mode \emph{ancré}, sans le préfixe $\Sigma^*$ : l'AFD reconnaît alors
+exactement $L(R)$, et l'ensemble vide devient un état puits.
+
+Tester les $V$ mots un par un coûte $O(\sum_w |w|)$, soit 180 à 210\,ms pour 493\,000 mots. Mais
+le vocabulaire trié est un \emph{trie implicite} : deux mots consécutifs partagent leur plus long
+préfixe commun, que nous précalculons (tableau \fic{lcp}). On parcourt donc le vocabulaire dans
+l'ordre en réutilisant les états de l'AFD déjà calculés pour ce préfixe. Nous précalculons aussi
+les états \emph{vivants}, ceux d'où un état acceptant reste accessible, par un parcours arrière.
+Dès que l'automate tombe dans un état mort après un préfixe $p$, aucun mot commençant par $p$ ne
+peut convenir et l'on saute tout le bloc par dichotomie (tableau~\ref{tab:trie}). Le coût dépend
+alors du nombre de préfixes vivants, plus de $V$. Pour \re{s(a|g|r)+on}, la recherche passe de
+180\,ms à 0,4\,ms ; sur nos motifs de test, le gain va de 130 à 770 fois (figure~\ref{fig:regex}).
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}l c l l@{}}
+\toprule
+\textbf{Mot du vocabulaire} & \textbf{lcp} & \textbf{Lettres lues} & \textbf{Décision}\\\midrule
+\texttt{whale} & 0 & \texttt{w}, \texttt{h} & état mort après \texttt{wh} : saut du bloc \texttt{wh}\dots\\
+{\color{muted}\texttt{wheat}, \texttt{white}} & & {\color{muted}aucune} & {\color{muted}jamais lus}\\
+\texttt{wizard} & 1 & \texttt{i} & mort après \texttt{wi} : saut du bloc\\
+\texttt{wolf} & 1 & \texttt{o}, \texttt{l} & mort après \texttt{wol} : saut du bloc\\
+\texttt{woman} & 2 & \texttt{m}, \texttt{a}, \texttt{n} & reconnu\\
+\texttt{women} & 3 & \texttt{e}, \texttt{n} & reconnu\\
+\texttt{wonder} & 2 & \texttt{n} & mort après \texttt{won} : saut du bloc\\
+\texttt{yacht} & 0 & \texttt{y} & mort après \texttt{y} : saut jusqu'à la fin\\
+\bottomrule
+\end{tabular}
+\caption{Parcours d'un petit vocabulaire trié par l'AFD minimal de \re{wom(a|e)n}. Le préfixe commun
+avec le mot précédent (lcp) n'est pas relu, et un état mort fait sauter tous les mots qui
+commencent par le préfixe lu.}
+\label{tab:trie}
+\end{table}
+
+\paragraph{Critique}
+Quand aucune lettre ne mène à un état mort dès la racine (\re{.*tion}), rien n'est élagué, et le
+parcours en trie est même 1,5 fois plus lent que le test direct (299 contre 193\,ms), à cause de la
+gestion des préfixes en Python. La fonction \fic{root\_prunes} lit cette propriété sur la première
+ligne de la table de l'AFD et choisit la stratégie. Le mode « le mot contient une correspondance »
+n'élague jamais, puisque tous les états de l'automate non ancré sont vivants : il passe lui aussi
+par le test direct (280\,ms).
+
+\subsection{Sur le contenu des livres : un préfiltre littéral}
+Pour chercher dans le texte intégral (environ 600\,Mo), on applique l'AFD non ancré à chaque ligne,
+comme \texttt{egrep}, ou l'algorithme KMP quand le motif est une simple chaîne. C'est le seul mode
+qui trouve une expression de plusieurs mots comme \re{white whale}. Il coûte 44 à 49\,s, parce que
+la boucle sur les octets est en Python : c'est la dégradation de performance dont parle le sujet.
+
+Le rapport du projet~1 proposait une amélioration que nous avons faite ici. On extrait de l'arbre
+syntaxique un \emph{facteur obligatoire}, présent dans tout mot reconnu. Pour une concaténation,
+on prend les suites de lettres et les facteurs des fils ; $X^+$ hérite de ceux de $X$ ; une
+alternative garde ce qui est commun à ses branches ; $X^*$, $X?$ et le point n'imposent rien. On
+garde le plus long (\texttt{on} pour \re{s(a|g|r)+on}). La fonction \fic{bytes.find}, écrite en C,
+écarte d'abord les livres puis les lignes qui ne le contiennent pas, et l'automate ne tourne que sur
+le reste. Un test sur 30\,000 chaînes aléatoires vérifie que le préfiltre ne perd aucun résultat.
+Le temps tombe à 1,6 à 2,8\,s, soit 17 à 28 fois moins (figure~\ref{fig:regex}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.495\linewidth]{figures/fig_trie.pdf}\hfill
+\includegraphics[width=0.495\linewidth]{figures/fig_prefilter.pdf}
+\caption{À gauche : RegEx sur les 493\,000 mots du vocabulaire, avec le parcours élagué, le test
+direct et le choix automatique. À droite : RegEx sur le texte des 1\,704 livres, avec et sans
+préfiltre (moyenne et écart-type).}
+\label{fig:regex}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\shot{0.7\linewidth}{site_regex_content.jpg}
+\caption{\re{white whale} dans le texte intégral, sur le site en production (\fic{t3.small}) : le
+serveur indique l'algorithme employé (KMP) et le préfiltre.}
+\label{fig:prefcap}
+\end{figure}
+
+\section{Le graphe de Jaccard}\label{sec:jaccard}
+
+\paragraph{Définition}
+Pour deux tables $D_1=\{(w,k_1)\}$ et $D_2=\{(w,k_2)\}$, avec $k=0$ pour un mot absent, le cours
+définit
+\[
+d(D_1,D_2)=\frac{\sum_w \max(k_1,k_2)-\min(k_1,k_2)}{\sum_w \max(k_1,k_2)}
+=1-\frac{M_{12}}{S_1+S_2-M_{12}},
+\]
+avec $M_{12}=\sum_w\min(k_1,k_2)$ et $S_i=\sum_w k_i$, la somme portant sur l'union des mots. Avec
+$k\in\{0,1\}$, on retrouve la distance de Jaccard ensembliste. Le graphe a pour sommets les livres,
+et une arête relie deux livres si $d<\theta$.
+
+\paragraph{Calcul des 1,45 million de paires}
+$M_{12}$ n'est pas un produit matriciel, mais deux remarques le rendent calculable. Seuls les mots
+présents dans les deux livres y contribuent, donc on peut se limiter aux mots présents dans au
+moins deux livres. Et $\sum\max=S_1+S_2-M_{12}$. Pour chaque livre $i$, on extrait les colonnes de
+ses mots (quelques milliers) et numpy calcule en une opération le minimum avec toutes les lignes
+$j>i$. Le coût est en $O(n\sum_i|D_i|)$ : 140\,s pour 1\,704 livres, avec la croissance quadratique
+attendue (figure~\ref{fig:scaling}). La matrice est gardée : elle sert aux suggestions et permet de
+changer $\theta$ sans tout recalculer.
+
+\paragraph{Premier défaut : la distance du cours mesure la longueur}
+Prenons deux livres de même style, de longueurs $L_1<L_2$. On a $M_{12}=L_1$ et $\sum\max=L_2$,
+donc $d=1-L_1/L_2$ : la distance ne dépend que de l'écart de longueur. Sur notre corpus, la
+corrélation entre $d$ et $L_{\min}/L_{\max}$ vaut $\corrraw$ (figure~\ref{fig:dist}, en bas). Nous
+remplaçons donc les occurrences $k$ par les fréquences relatives $k/|D|$, ce qui ramène la
+corrélation à $\corrfreq$. Les mots vides (\texttt{the}, \texttt{and}\dots) sont retirés pour ce
+calcul seulement : ils font près de la moitié des occurrences et rapprochent tous les livres.
+
+\paragraph{Second défaut : un seuil global isole les livres atypiques}
+Le cours prend $\theta=0{,}5$ en exemple, mais aucune de nos paires n'est aussi proche : la
+distance médiane vaut $\dmed$. Nous avons choisi $\theta$ pour obtenir un degré moyen de 20, soit
+$\theta=\seuil$ et 17\,040 arêtes. Ces arêtes se concentrent dans des grappes denses (séries,
+livres d'un même auteur, degré maximal \degmax), et \nbisoles{} livres (\pctisoles\,\%) restent
+isolés : poésie, dictionnaires, anglais ancien. Le graphe a 580 composantes, et ces livres ont un
+PageRank et une closeness presque nuls. Nous ajoutons donc à chaque livre des arêtes vers ses
+5~plus proches voisins, en gardant toutes celles du cours : il ne reste aucun livre isolé, et deux
+composantes, dont une de 1\,695 livres (figure~\ref{fig:dist}, au milieu).
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/corpus_distances.png}\\[-1pt]
+\includegraphics[width=0.78\linewidth]{figures/corpus_degrees.png}\\[-1pt]
+\includegraphics[width=0.78\linewidth]{figures/weighting.png}\\[2pt]
+\includegraphics[width=0.48\linewidth]{figures/fig_scaling.pdf}
+\caption{De haut en bas : distribution des 1,45~million de distances et seuil choisi ; degrés du
+graphe du cours et du graphe final ; distance en fonction du rapport des longueurs (avec les
+occurrences brutes, elle suit presque la droite $1-L_{\min}/L_{\max}$) ; temps de construction en
+fonction du nombre de livres.}
+\label{fig:dist}
+\label{fig:scaling}
+\end{figure}
+
+\section{Centralités}\label{sec:centralite}
+
+Les trois indices du cours sont codés à la main sur le graphe en listes d'adjacence. Un test les
+compare à networkx sur trois graphes, dont un non connexe avec des sommets isolés : les valeurs
+coïncident à $10^{-8}$ près.
+
+\paragraph{Closeness} Le cours définit $\mathrm{crank}(v)=(n-1)/\sum_{u\neq v}d(u,v)$, où $d$ est la
+distance dans le graphe, ce qui suppose le graphe connexe. Nous utilisons la correction de
+Wasserman et Faust : si $r$ sommets sont atteignables depuis $v$ (lui compris),
+$C(v)=\frac{r-1}{n-1}\cdot\frac{r-1}{\sum_{u}d(u,v)}$, qui redonne la formule du cours dans le cas
+connexe.
+
+\paragraph{Betweenness} $\mathrm{brank}(v)=\sum_{s\neq v\neq t}\sigma_{st}(v)/\sigma_{st}$.
+L'algorithme naïf est en $O(n^3)$ ; celui de Brandes (2001) est en $O(nm)$. Un parcours en largeur
+depuis chaque source $s$ compte les plus courts chemins $\sigma_{sv}$ et garde les prédécesseurs,
+puis on remonte les sommets par distance décroissante en accumulant
+$\delta_s(v)=\sum_{w:\,v\in P_s(w)}\frac{\sigma_{sv}}{\sigma_{sw}}(1+\delta_s(w))$. Le même parcours
+donne les distances de la closeness : les deux indices prennent 14\,s.
+
+\paragraph{PageRank}
+C'est la probabilité stationnaire d'un marcheur qui suit une arête au hasard avec la probabilité
+$\alpha=0{,}85$ et saute vers un livre quelconque sinon :
+$\mathrm{PR}_{t+1}(v)=\frac{1-\alpha}{n}+\alpha\big(\sum_{u\in N(v)}\frac{\mathrm{PR}_t(u)}{\deg u}+\sum_{u\text{ isolé}}\frac{\mathrm{PR}_t(u)}{n}\big)$.
+L'itération de la puissance, vectorisée, converge en 124~itérations ($\|\cdot\|_1<10^{-12}$), soit
+36\,ms.
+
+\paragraph{Résultats sur la bibliothèque}
+Les \emph{Œuvres complètes} de Shakespeare arrivent en tête du PageRank et de la betweenness
+(tableau~\ref{tab:central}), avec une betweenness double de celle du deuxième, sans figurer parmi
+les dix plus hauts degrés. Notre explication tient aux 5~plus proches voisins. Ce volume de près
+d'un million de mots, au vocabulaire très large, est sans doute l'un des plus proches voisins de
+nombreux livres atypiques et peu reliés (théâtre, poésie, anglais ancien). Ils lui transmettent une
+grande part de leur PageRank, et il est leur passage obligé vers le reste du graphe : c'est un
+\emph{concentrateur}, un effet connu des graphes de plus proches voisins (\emph{hubness}). La
+closeness, elle, met en tête cinq romans de Dickens, longs et écrits dans une langue courante, donc
+proches en moyenne de tout le corpus. PageRank suit le degré (corrélation de rang 0,81), alors que
+la closeness s'en écarte (0,13, tableau~\ref{tab:spearman}). Le tableau~\ref{tab:neighbors} donne
+les voisins de quelques classiques : Austen avec Austen, Conan Doyle avec Conan Doyle. Le plus
+proche voisin d'\emph{Alice} est une autre édition du même livre ($d=0{,}01$) : le graphe repère
+aussi les doublons de Gutenberg.
+
+\begin{table}[h]
+\centering\small
+\input{tables/tab_central.tex}
+\caption{Les cinq livres les plus centraux pour chaque indice.}
+\label{tab:central}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\begin{minipage}[t]{0.47\linewidth}\centering\vspace{0pt}
+\input{tables/tab_spearman.tex}
+\captionof{table}{Corrélations de rang (Spearman) entre les indices.}\label{tab:spearman}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}\vspace{0pt}
+\small Nous classons avec PageRank, le seul des trois indices qui récompense la proximité avec des
+livres eux-mêmes centraux. La betweenness repère les livres-ponts entre deux genres, ce qui
+intéresse la diversité plus que la pertinence, et la closeness favorise surtout les longs romans
+victoriens. Le biais de PageRank vers les concentrateurs reste contenu, puisqu'il n'entre dans le
+score que comme un bonus borné.
+\end{minipage}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\input{tables/tab_neighbors.tex}
+\caption{Plus proches voisins de quelques classiques ($d$ : distance de Jaccard).}
+\label{tab:neighbors}
+\end{table}
+
+\section{Classement, suggestion et test de pertinence}
+
+\paragraph{Classement}
+L'utilisateur choisit le critère. Par défaut, la pertinence d'un livre $D$ vaut
+\[ s(D)=f_D(q)\,\big(1+\mathrm{PR}(D)/\max\mathrm{PR}\big), \]
+où $f_D(q)$ est le nombre d'occurrences de la requête $q$ pour 10\,000 mots. Nous avons pris une fréquence parce que les occurrences brutes favorisent les
+livres longs, et PageRank comme bonus borné, qui double le score au plus : il départage deux livres
+où le mot est aussi fréquent sans écraser la fréquence. Le tableau~\ref{tab:ranking} compare les
+tris pour la requête \rankingquery. Le tri par occurrences fait remonter le dictionnaire Webster
+(174~occurrences, mais 0,4 pour 10\,000 mots), que la fréquence écarte. Trier par PageRank seul met
+en tête les \emph{Œuvres complètes} de Shakespeare, où le mot n'apparaît que 9~fois.
+
+\begin{table}[h]
+\centering\small
+\input{tables/tab_ranking.tex}
+\caption{Les trois premiers livres selon le critère de tri (occurrences du mot et rang PageRank).}
+\label{tab:ranking}
+\end{table}
+
+\paragraph{Suggestion}
+Après une recherche, on prend les voisins dans le graphe des trois premiers résultats, sauf ces
+trois livres, et on les trie par nombre de clics des autres lecteurs, puis par distance au plus
+proche des trois. Cela combine les deux stratégies proposées par le sujet : un livre souvent ouvert
+remonte en tête, ce que vérifie un test d'API. Grâce aux plus proches voisins, chaque résultat a au
+moins cinq suggestions.
+
+\paragraph{Test de pertinence}
+Le sujet rappelle que la pertinence se juge par des tests. Nous n'avons pas fait de test avec des
+utilisateurs extérieurs ; nous avons construit un petit jeu de référence. Pour 19 requêtes, nous
+avons fixé le livre qu'un lecteur attend en premier : \re{whale} et \re{ahab} pour
+\emph{Moby-Dick}, \re{darcy} pour \emph{Pride and Prejudice}, \re{crusoe} pour \emph{Robinson
+Crusoe}, et ainsi de suite (liste complète dans \fic{relevance.csv}). L'expérience
+\fic{relevance} du benchmark interroge l'API en production avec chaque tri et relève le rang de ce
+livre dans les dix premiers (tableau~\ref{tab:relevance}).
+
+\begin{table}[h]
+\centering\small
+\input{tables/tab_relevance.tex}
+\caption{Pertinence des tris sur 19 requêtes de référence : part des requêtes où le livre attendu
+est premier (P@1) ou dans les trois premiers (P@3), et rang réciproque moyen (MRR) dans les dix
+premiers.}
+\label{tab:relevance}
+\end{table}
+
+Notre score de pertinence n'est pas le meilleur sur ce jeu : les occurrences brutes le battent
+(P@1 de 0,84 contre 0,74). Les échecs se ressemblent. Pour \re{gulliver}, la fréquence place
+\emph{Gulliver of Mars}, un roman court où le nom revient à chaque page, devant \emph{Gulliver's
+Travels}. Pour \re{crusoe}, \emph{The Moonstone} passe en premier, parce que l'un de ses narrateurs
+cite \emph{Robinson Crusoe} sans arrêt. La fréquence favorise les livres courts où le mot est dense,
+alors que nos livres attendus sont souvent longs. Notre jeu de référence, construit autour de livres
+éponymes, avantage d'ailleurs les occurrences. BM25, qui sature le nombre d'occurrences et ne
+normalise la longueur qu'en partie, se situe entre les deux et serait notre prochain essai. Les
+tris par centralité seule ratent le livre attendu dans plus de la moitié des cas, puisqu'ils
+mesurent la place d'un livre dans le graphe quelle que soit la requête : il ne faut s'en servir que
+comme bonus.
+
+\section{Conclusion et perspectives}
+
+Les quatre fonctionnalités demandées tournent en ligne sur 1\,704 livres, sur une VM que GitLab
+redéploie en une minute et qui ne nous a rien coûté. Côté application, le choix qui a le plus
+compté est de tout précalculer hors ligne : le serveur ne fait plus que lire des tableaux en
+mémoire, ce qui permet de tenir 300 requêtes par seconde sur deux cœurs. Côté moteur, l'automate
+parcouru sur un trie et le préfiltre littéral gagnent chacun un à trois ordres de grandeur sur la
+version directe. Les mesures ont aussi remis en cause deux définitions du cours et un de nos choix : la distance
+du cours mesure surtout la longueur des livres, son seuil global isole 30\,\% d'entre eux, et notre
+score de pertinence perd contre les occurrences brutes sur notre jeu de référence.
+
+Plusieurs pistes restent ouvertes :
+\begin{itemize}
+\item MinHash et LSH estimeraient Jaccard en $O(n)$ au lieu de $O(n^2)$, ce qui devient
+  nécessaire au-delà de quelques dizaines de milliers de livres ;
+\item un index de trigrammes, comme celui de Google Code Search, limiterait la RegEx plein texte
+  aux livres candidats, et la boucle de l'automate pourrait passer en C ou en Rust ;
+\item BM25 et un PageRank personnalisé par les clics, évalués sur un jeu de référence plus large et
+  par de vrais utilisateurs, amélioreraient le classement ;
+\item des plus proches voisins \emph{mutuels} empêcheraient les très gros recueils de devenir des
+  concentrateurs ;
+\item côté déploiement, un nom de domaine (donc HTTPS), un déploiement sans coupure et un accès
+  SSH restreint rendraient le service plus solide.
+\end{itemize}
+
+\end{document}

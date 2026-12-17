@@ -1,0 +1,76 @@
+stages: [test, build, deploy, data]
+
+default:
+  tags: [daar-vps]
+
+variables:
+  DATA_PATH: /srv/daar/data
+  APP_URL: http://13.39.166.219
+  GIT_DEPTH: "20"
+
+# tests dans des conteneurs jetables. Le chown rend les fichiers au runner, sinon le checkout
+# suivant ne peut pas les effacer.
+.in_container: &in_container
+  - >
+    docker run --rm -v "$CI_PROJECT_DIR/$DIR:/w" -w /w -v "$CACHE" -e HOST_ID="$(id -u):$(id -g)"
+    "$IMAGE" sh -c "$CMD; s=\$?; chown -R \$HOST_ID /w; exit \$s"
+
+test:backend:
+  stage: test
+  variables:
+    DIR: backend
+    IMAGE: python:3.12-slim
+    CACHE: daar-pip-cache:/root/.cache/pip
+    CMD: pip install -q -r requirements.txt -r requirements-dev.txt && python -m pytest -q --junitxml=report.xml
+  script: *in_container
+  artifacts:
+    when: always
+    reports:
+      junit: backend/report.xml
+
+test:frontend:
+  stage: test
+  variables:
+    DIR: frontend
+    IMAGE: node:22-alpine
+    CACHE: daar-npm-cache:/root/.npm
+    CMD: npm ci && npm run build
+  script: *in_container
+
+build:
+  stage: build
+  script:
+    - docker compose build --pull
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+deploy:
+  stage: deploy
+  environment:
+    name: production
+    url: $APP_URL
+  script:
+    - mkdir -p "$DATA_PATH"
+    - docker compose up -d --remove-orphans
+    - |
+      for i in $(seq 1 30); do
+        if curl -fsS http://localhost/api/health; then echo; exit 0; fi
+        sleep 2
+      done
+      echo "le service ne répond pas" >&2; docker compose logs --tail=50; exit 1
+    - docker image prune -f
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# reconstruction complète de la bibliothèque (environ 1 h), à lancer à la main
+data:build:
+  stage: data
+  timeout: 3h
+  script:
+    - mkdir -p "$DATA_PATH"
+    - docker compose run --rm backend python -m pipeline.build --target ${TARGET_BOOKS:-1700}
+    - docker compose restart backend
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true

@@ -1,0 +1,18 @@
+# :80 sert le site en HTTP sur l'IP. Avec un nom de domaine dans SITE_ADDRESS,
+# Caddy demande lui-même le certificat HTTPS.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		# routes de l'application React : tout ce qui n'est pas un fichier renvoie index.html
+		try_files {path} /index.html
+		file_server
+	}
+}

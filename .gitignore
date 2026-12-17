@@ -1,0 +1,16 @@
+data/*
+!data/.gitkeep
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+frontend/dist/
+frontend/.npm/
+.env
+*.log
+backend/report.xml
+backend/bench/results/
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc

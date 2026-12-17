@@ -1,0 +1,41 @@
+indice,rang,id,titre,auteur,valeur
+pagerank,1,100,The Complete Works of William Shakespeare,William Shakespeare,0.006325003739249827
+pagerank,2,1334,Paul Kelver,Jerome K. (Jerome Klapka) Jerome,0.005178682724221945
+pagerank,3,766,David Copperfield,Charles Dickens,0.005005895421587954
+pagerank,4,917,Barnaby Rudge: A Tale of the Riots of 'Eighty,Charles Dickens,0.004795883097252936
+pagerank,5,1831,The Lock and Key Library: Classic Mystery and Detective Stories: Old T,Julian Hawthorne,0.004756316260228062
+pagerank,6,450,Susan Lenox: Her Fall and Rise,David Graham Phillips,0.004604664670979167
+pagerank,7,963,Little Dorrit,Charles Dickens,0.004539690110247931
+pagerank,8,1552,The Lock and Key Library: The Most Interesting Stories of All Nations:,Julian Hawthorne,0.004405716553318802
+pagerank,9,1260,Jane Eyre: An Autobiography,Charlotte Brontë,0.004178648263444398
+pagerank,10,1023,Bleak House,Charles Dickens,0.003964656712899811
+closeness,1,917,Barnaby Rudge: A Tale of the Riots of 'Eighty,Charles Dickens,0.4147298949357369
+closeness,2,1023,Bleak House,Charles Dickens,0.40731147283633046
+closeness,3,968,Martin Chuzzlewit,Charles Dickens,0.40593774105610675
+closeness,4,963,Little Dorrit,Charles Dickens,0.4040881446340286
+closeness,5,766,David Copperfield,Charles Dickens,0.40379764273278196
+closeness,6,840,Lorna Doone: A Romance of Exmoor,R. D. (Richard Doddridge) Blackmore,0.40043905967773263
+closeness,7,1831,The Lock and Key Library: Classic Mystery and Detective Stories: Old T,Julian Hawthorne,0.3997740363283272
+closeness,8,1334,Paul Kelver,Jerome K. (Jerome Klapka) Jerome,0.3976044273534448
+closeness,9,1552,The Lock and Key Library: The Most Interesting Stories of All Nations:,Julian Hawthorne,0.3949947405353725
+closeness,10,450,Susan Lenox: Her Fall and Rise,David Graham Phillips,0.3932433052797898
+betweenness,1,100,The Complete Works of William Shakespeare,William Shakespeare,0.13895079686996203
+betweenness,2,1831,The Lock and Key Library: Classic Mystery and Detective Stories: Old T,Julian Hawthorne,0.06766946898554636
+betweenness,3,917,Barnaby Rudge: A Tale of the Riots of 'Eighty,Charles Dickens,0.05112804766364898
+betweenness,4,840,Lorna Doone: A Romance of Exmoor,R. D. (Richard Doddridge) Blackmore,0.04701374926061705
+betweenness,5,694,Stories from Everybody's Magazine,Various,0.04226188226712838
+betweenness,6,711,Allan Quatermain,H. Rider (Henry Rider) Haggard,0.04057065391200714
+betweenness,7,503,The Blue Fairy Book,Andrew Lang,0.03995157767897621
+betweenness,8,1365,The Complete Poetical Works of Henry Wadsworth Longfellow,Henry Wadsworth Longfellow,0.039487201613064495
+betweenness,9,450,Susan Lenox: Her Fall and Rise,David Graham Phillips,0.037113319930390805
+betweenness,10,1497,The Republic,Plato,0.03531852855641352
+degree,1,1334,Paul Kelver,Jerome K. (Jerome Klapka) Jerome,335.0
+degree,2,766,David Copperfield,Charles Dickens,329.0
+degree,3,963,Little Dorrit,Charles Dickens,314.0
+degree,4,917,Barnaby Rudge: A Tale of the Riots of 'Eighty,Charles Dickens,308.0
+degree,5,450,Susan Lenox: Her Fall and Rise,David Graham Phillips,289.0
+degree,6,1260,Jane Eyre: An Autobiography,Charlotte Brontë,289.0
+degree,7,1552,The Lock and Key Library: The Most Interesting Stories of All Nations:,Julian Hawthorne,288.0
+degree,8,1831,The Lock and Key Library: Classic Mystery and Detective Stories: Old T,Julian Hawthorne,287.0
+degree,9,1023,Bleak House,Charles Dickens,274.0
+degree,10,1917,The Queen of Hearts,Wilkie Collins,273.0
